@@ -1,4 +1,4 @@
-import { BAR_H, BOARD_H, BOARD_W, DEFAULT_TIME, FH, FW, PT, SCR, type BuilderState, type Phone, type RGB } from './model';
+import { BAR_H, DEFAULT_TIME, FH, FORMATS, FW, PT, SCR, type BuilderState, type Phone, type RGB } from './model';
 import { lum, resample, rgb, sharpen } from './image';
 
 export interface Assets { frame: HTMLImageElement; mask: HTMLImageElement }
@@ -8,21 +8,22 @@ export interface Slot { p: Phone; i: number; x: number; y: number; w: number; h:
 const PLACEHOLDER: RGB = [226, 232, 240];
 
 export function layout(s: BuilderState): Slot[] {
-  if (s.mode === 'landscape') {
-    const w = BOARD_W * s.lsize / 100, h = w * FW / FH;
-    return [{ p: s.phones[0], i: 0, x: (BOARD_W - w) / 2, y: (BOARD_H - h) / 2, w, h, k: w / FH, land: true }];
+  const f = FORMATS[s.mode];
+  if (f.land) {
+    const w = f.w * s.lsize / 100, h = w * FW / FH;
+    return [{ p: s.phones[0], i: 0, x: (f.w - w) / 2, y: (f.h - h) / 2, w, h, k: w / FH, land: true }];
   }
-  const vis = s.phones.map((p, i) => ({ p, i })).filter((o) => o.p.visible);
-  const ph = BOARD_H * s.size / 100, pw = ph * FW / FH, gap = s.gap;
-  const total = vis.length * pw + Math.max(0, vis.length - 1) * gap;
-  const x0 = (BOARD_W - total) / 2, y0 = (BOARD_H - ph) / 2;
-  return vis.map((o, k) => ({ ...o, x: x0 + k * (pw + gap), y: y0, w: pw, h: ph, k: ph / FH, land: false }));
+  // Phone height is capped so the group still fits 96% of the board width; more phones means smaller phones.
+  const n = f.n, gap = s.gap, r = FW / FH;
+  const ph = Math.min(f.h * s.size / 100, (f.w * 0.96 - gap * (n - 1)) / n / r), pw = ph * r;
+  const total = n * pw + (n - 1) * gap;
+  const x0 = (f.w - total) / 2, y0 = (f.h - ph) / 2;
+  return s.phones.slice(0, n).map((p, i) => ({ p, i, x: x0 + i * (pw + gap), y: y0, w: pw, h: ph, k: ph / FH, land: false }));
 }
 
 export function compose(ctx: CanvasRenderingContext2D, scale: number, preview: boolean, s: BuilderState, a: Assets) {
-  const time = s.time.trim() || DEFAULT_TIME;
   for (const L of layout(s)) {
-    const off = renderPhone(L.p, L.k * scale, preview, L.land, a, time);
+    const off = renderPhone(L.p, L.k * scale, preview, L.land, a, L.p.time.trim() || DEFAULT_TIME);
     ctx.drawImage(off, Math.round(L.x * scale), Math.round(L.y * scale));
   }
 }
@@ -100,6 +101,6 @@ function drawStatus(x: CanvasRenderingContext2D, K: number, time: string, col: s
 
 export function exportWebp(s: BuilderState, a: Assets, size: { w: number; h: number }, quality: number) {
   const c = document.createElement('canvas'); c.width = size.w; c.height = size.h;
-  compose(c.getContext('2d')!, c.width / BOARD_W, false, s, a);
+  compose(c.getContext('2d')!, c.width / FORMATS[s.mode].w, false, s, a);
   return new Promise<Blob | null>((res) => c.toBlob(res, 'image/webp', quality));
 }

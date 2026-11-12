@@ -4,19 +4,33 @@ export const SCR = { x: 43, y: 29, w: 604, h: 1308 };
 export const PT = 604 / 390;
 export const BAR_H = 47 * PT;
 
-// Layout is authored on a 1920×1080 board and scaled to the output.
-export const BOARD_W = 1920, BOARD_H = 1080;
-export const EXPORT = { w: 992, h: 558 };
-export const EXPORT_HI = { w: 1504, h: 846 };
 export const WEBP_QUALITY = 0.88;
 export const DEFAULT_TIME = '9:41';
 
 export type RGB = [number, number, number];
 export type BarMode = 'auto' | 'dark' | 'light';
-export type Mode = 'portrait' | 'landscape';
+export type Mode = '1' | '2' | '3' | 'land';
+
+// Each format fixes the phone count and a logical board; layout is authored on the board and scaled to the output.
+export interface Format { n: number; land: boolean; w: number; h: number; label: string }
+export const FORMATS: Record<Mode, Format> = {
+  '1': { n: 1, land: false, w: 1080, h: 1080, label: '1 phone • Portrait • 1:1' },
+  '2': { n: 2, land: false, w: 1080, h: 1080, label: '2 phones • Portrait • 1:1' },
+  '3': { n: 3, land: false, w: 1920, h: 1080, label: '3 phones • Portrait • 16:9' },
+  land: { n: 1, land: true, w: 1920, h: 1080, label: '1 phone • Horizontal • 16:9' },
+};
+export const MODES = Object.keys(FORMATS) as Mode[];
+
+export const isSquare = (f: Format) => f.w === f.h;
+// 1:1 exports 960 wide (1440 at @1.5x); 16:9 exports 992 wide (1504).
+export function exportSize(f: Format, retina: boolean) {
+  const w = isSquare(f) ? (retina ? 1440 : 960) : (retina ? 1504 : 992);
+  return { w, h: Math.round(w * f.h / f.w) };
+}
+// @1.5x defaults on for the 16:9 formats.
+export const defaultRetina = (m: Mode) => !isSquare(FORMATS[m]);
 
 export interface Phone {
-  visible: boolean;
   img: HTMLImageElement | null;
   name: string;
   thumb: string;
@@ -28,11 +42,12 @@ export interface Phone {
   top: RGB;
   bot: RGB;
   label: string;
+  /** Status bar time for this phone. */
+  time: string;
 }
 
 export interface BuilderState {
   phones: Phone[];
-  time: string;
   size: number;
   gap: number;
   retina: boolean;
@@ -41,12 +56,12 @@ export interface BuilderState {
 }
 
 export const blankPhone = (i: number): Phone => ({
-  visible: true, img: null, name: '', thumb: '', statusBar: false, barMode: 'auto', homeInd: false,
-  zoom: 100, pos: 0, top: [0, 0, 0], bot: [255, 255, 255], label: 'Phone ' + (i + 1),
+  img: null, name: '', thumb: '', statusBar: false, barMode: 'auto', homeInd: false,
+  zoom: 100, pos: 0, top: [0, 0, 0], bot: [255, 255, 255], label: 'Phone ' + (i + 1), time: DEFAULT_TIME,
 });
 
 export const initialState = (): BuilderState => ({
-  phones: [0, 1, 2].map(blankPhone), time: DEFAULT_TIME, size: 92, gap: 56, retina: true, mode: 'portrait', lsize: 86,
+  phones: [0, 1, 2].map(blankPhone), size: 92, gap: 56, retina: defaultRetina('1'), mode: '1', lsize: 86,
 });
 
 // Y position is a percentage of screen height; the range grows so tall or zoomed screenshots can reach their bottom edge.
