@@ -2,6 +2,7 @@ import { useState, type DragEvent } from 'react';
 import { posLabel, posRange, type BarMode, type Phone } from '../lib/model';
 
 const BAR_MODES: [BarMode, string][] = [['auto', 'Match'], ['dark', 'Dark'], ['light', 'Light']];
+const CAPTION_MODES: [boolean, string][] = [[true, 'Dark'], [false, 'Light']];
 
 interface Props {
   phone: Phone;
@@ -61,6 +62,21 @@ export function PhoneCard({ phone: p, land, single, onChange, onFile }: Props) {
           <input type="checkbox" checked={p.homeInd} onChange={(e) => onChange({ homeInd: e.target.checked })} />
           <span>Add home indicator</span>
         </label>
+        <label className="check">
+          <input type="checkbox" checked={p.caption} onChange={(e) => onChange({ caption: e.target.checked })} />
+          <span>Add caption</span>
+        </label>
+        {p.caption && (
+          <div className="caption-opts">
+            <input className="caption-opts__input" type="text" value={p.captionText} placeholder="Caption text" onChange={(e) => onChange({ captionText: e.target.value })} />
+            <div className="segmented segmented--two">
+              {CAPTION_MODES.map(([dark, label]) => (
+                <button key={label} type="button" className={'segmented__btn' + (p.captionDark === dark ? ' segmented__btn--on' : '')} onClick={() => onChange({ captionDark: dark })}>{label}</button>
+              ))}
+            </div>
+            <span className="hint">Text colour — Light shows on dark backgrounds</span>
+          </div>
+        )}
         {p.img && (
           <div className="sliders">
             <label className="slider slider--small">

@@ -3,29 +3,53 @@ import { lum, resample, rgb, sharpen } from './image';
 
 export interface Assets { frame: HTMLImageElement; mask: HTMLImageElement }
 
-export interface Slot { p: Phone; i: number; x: number; y: number; w: number; h: number; k: number; land: boolean }
+/** `slot` is the horizontal room per phone, which bounds the caption width. */
+export interface Slot { p: Phone; i: number; x: number; y: number; w: number; h: number; k: number; land: boolean; slot: number }
 
 const PLACEHOLDER: RGB = [226, 232, 240];
+// Band reserved under the phones when any of them has a caption (board px).
+const CAPTION_BAND = 96;
 
 export function layout(s: BuilderState): Slot[] {
   const f = FORMATS[s.mode];
+  const cap = s.phones.slice(0, f.n).some((p) => p.caption) ? CAPTION_BAND : 0;
   if (f.land) {
     const w = f.w * s.lsize / 100, h = w * FW / FH;
-    return [{ p: s.phones[0], i: 0, x: (f.w - w) / 2, y: (f.h - h) / 2, w, h, k: w / FH, land: true }];
+    return [{ p: s.phones[0], i: 0, x: (f.w - w) / 2, y: (f.h - h - cap) / 2, w, h, k: w / FH, land: true, slot: w }];
   }
   // Phone height is capped so the group still fits 96% of the board width; more phones means smaller phones.
+  // The phones and caption band are centred together, so every phone shifts and scales the same.
   const n = f.n, gap = s.gap, r = FW / FH;
-  const ph = Math.min(f.h * s.size / 100, (f.w * 0.96 - gap * (n - 1)) / n / r), pw = ph * r;
+  const ph = Math.min(f.h * s.size / 100 - cap, (f.w * 0.96 - gap * (n - 1)) / n / r), pw = ph * r;
   const total = n * pw + (n - 1) * gap;
-  const x0 = (f.w - total) / 2, y0 = (f.h - ph) / 2;
-  return s.phones.slice(0, n).map((p, i) => ({ p, i, x: x0 + i * (pw + gap), y: y0, w: pw, h: ph, k: ph / FH, land: false }));
+  const x0 = (f.w - total) / 2, y0 = (f.h - ph - cap) / 2;
+  return s.phones.slice(0, n).map((p, i) => ({ p, i, x: x0 + i * (pw + gap), y: y0, w: pw, h: ph, k: ph / FH, land: false, slot: pw + gap }));
 }
 
 export function compose(ctx: CanvasRenderingContext2D, scale: number, preview: boolean, s: BuilderState, a: Assets) {
   for (const L of layout(s)) {
     const off = renderPhone(L.p, L.k * scale, preview, L.land, a, L.p.time.trim() || DEFAULT_TIME);
     ctx.drawImage(off, Math.round(L.x * scale), Math.round(L.y * scale));
+    if (L.p.caption && L.p.captionText.trim()) drawCaption(ctx, L, scale);
   }
+}
+
+// Inter 400, 28 board px, centred 28px under the phone; wraps to at most 2 lines.
+function drawCaption(ctx: CanvasRenderingContext2D, L: Slot, s: number) {
+  const fs = 28 * s, maxW = Math.max(L.w, Math.min(L.slot, 520)) * s * 0.98;
+  ctx.save();
+  ctx.font = `400 ${fs}px Inter, sans-serif`; ctx.letterSpacing = 0.01 * fs + 'px';
+  ctx.fillStyle = L.p.captionDark ? 'rgb(133,143,154)' : 'rgb(180,189,198)';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  const lines: string[] = []; let cur = '';
+  for (const w of L.p.captionText.trim().split(/\s+/)) {
+    const t = cur ? cur + ' ' + w : w;
+    if (cur && ctx.measureText(t).width > maxW) { lines.push(cur); cur = w; } else cur = t;
+  }
+  lines.push(cur);
+  const lh = fs * 1.3, y0 = (L.y + L.h + 28) * s;
+  lines.slice(0, 2).forEach((t, i) => ctx.fillText(t, (L.x + L.w / 2) * s, y0 + i * lh));
+  ctx.restore();
 }
 
 // Draws one phone at frame scale K: screenshot clipped to the screen, optional bars, then mask and frame on top.

@@ -44,6 +44,10 @@ export interface Phone {
   label: string;
   /** Status bar time for this phone. */
   time: string;
+  /** Caption drawn under the phone; dark grey for light backgrounds, light grey for dark ones. */
+  caption: boolean;
+  captionText: string;
+  captionDark: boolean;
 }
 
 export interface BuilderState {
@@ -58,6 +62,7 @@ export interface BuilderState {
 export const blankPhone = (i: number): Phone => ({
   img: null, name: '', thumb: '', statusBar: false, barMode: 'auto', homeInd: false,
   zoom: 100, pos: 0, top: [0, 0, 0], bot: [255, 255, 255], label: 'Phone ' + (i + 1), time: DEFAULT_TIME,
+  caption: false, captionText: 'Caption', captionDark: true,
 });
 
 export const initialState = (): BuilderState => ({

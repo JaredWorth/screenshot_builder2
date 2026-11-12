@@ -26,6 +26,8 @@ export function Stage({ state, assets, onFile }: Props) {
   useEffect(() => {
     const ro = new ResizeObserver(() => drawRef.current());
     if (stageRef.current) ro.observe(stageRef.current);
+    // The canvas draws captions in Inter, which isn't used in the page itself, so load it explicitly.
+    document.fonts?.load('400 28px Inter').then(() => drawRef.current());
     document.fonts?.ready.then(() => drawRef.current());
     return () => ro.disconnect();
   }, []);
