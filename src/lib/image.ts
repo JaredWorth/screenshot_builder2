@@ -1,4 +1,4 @@
-import type { RGB } from './model';
+import type { Redact, RGB } from './model';
 
 type Source = HTMLImageElement | HTMLCanvasElement;
 
@@ -55,4 +55,33 @@ export function loadImage(src: string) {
   return new Promise<HTMLImageElement>((res, rej) => {
     const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src;
   });
+}
+
+// Heavy blur for redacted areas: each area is averaged down to blocks about as big as its shorter
+// side (one or two rows for a line of text), then smoothed back up. Text can't be recovered from so few pixels, and the
+// result reads as frosted glass rather than a mosaic. Baked into a copy of the screenshot, so the
+// preview and the export only ever see the redacted pixels.
+const redactCache = new WeakMap<HTMLImageElement, { key: string; out: HTMLCanvasElement }>();
+export function redacted(img: HTMLImageElement, boxes: Redact[]): Source {
+  if (!boxes.length) return img;
+  const key = JSON.stringify(boxes), hit = redactCache.get(img);
+  if (hit && hit.key === key) return hit.out;
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const out = document.createElement('canvas'); out.width = W; out.height = H;
+  const x = out.getContext('2d')!; x.drawImage(img, 0, 0);
+  for (const b of boxes) {
+    const x0 = Math.max(0, Math.floor(b.x * W)), y0 = Math.max(0, Math.floor(b.y * H));
+    const bw = Math.min(W, Math.ceil((b.x + b.w) * W)) - x0, bh = Math.min(H, Math.ceil((b.y + b.h) * H)) - y0;
+    if (bw < 2 || bh < 2) continue;
+    const block = Math.max(16, Math.min(bw, bh) * 0.8);
+    const crop = document.createElement('canvas'); crop.width = bw; crop.height = bh;
+    crop.getContext('2d')!.drawImage(out, x0, y0, bw, bh, 0, 0, bw, bh);
+    const tiny = resample(crop, Math.max(1, bw / block), Math.max(1, bh / block));
+    const tw = tiny.width, th = tiny.height;
+    const mid = document.createElement('canvas'); mid.width = tw * 4; mid.height = th * 4;
+    const m = mid.getContext('2d')!; m.imageSmoothingQuality = 'high'; m.drawImage(tiny, 0, 0, mid.width, mid.height);
+    x.imageSmoothingQuality = 'high'; x.drawImage(mid, x0, y0, bw, bh);
+  }
+  redactCache.set(img, { key, out });
+  return out;
 }

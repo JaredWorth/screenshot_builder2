@@ -83,3 +83,22 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; m
 .stage { position: relative; width: 100%; max-width: 1600px; aspect-ratio: 16 / 9; background-color: #fff; background-image: conic-gradient(var(--slate-200) 25%, #fff 0 50%, var(--slate-200) 0 75%, #fff 0); background-size: 24px 24px; border: 1px dashed var(--dashed); overflow: hidden; }
 .stage--square { max-width: calc(100vh - 140px); aspect-ratio: 1 / 1; }
 .stage__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+.redact { display: flex; flex-direction: column; gap: 6px; }
+.redact__row { display: flex; align-items: center; gap: 10px; }
+.redact__btn { height: 30px; padding: 0 12px; border: 1px solid var(--border); border-radius: 2px; background: #fff; font: 600 12px var(--font-body); color: var(--ink); cursor: pointer; }
+.redact__btn:hover { border-color: var(--accent); }
+.redact__btn--on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.redact__count { font-size: 11px; color: var(--muted); }
+.redact__clear { margin-left: auto; padding: 0; border: none; background: none; font: 600 11px var(--font-body); color: var(--accent); cursor: pointer; }
+.redact__clear:hover { color: var(--accent-hover); }
+
+/* Redact editing layer over the stage canvas (positions in % of the board). */
+.redact-layer { position: absolute; inset: 0; pointer-events: none; }
+.redact-view { position: absolute; overflow: hidden; pointer-events: auto; cursor: crosshair; touch-action: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.redact-box { position: absolute; box-sizing: border-box; border: 2px solid var(--accent); background: rgba(230,25,125,.12); cursor: move; }
+.redact-box--draft { border-style: dashed; cursor: crosshair; }
+.redact-box__del { position: absolute; top: -9px; right: -9px; width: 18px; height: 18px; padding: 0; border: none; border-radius: 50%; background: var(--accent); color: #fff; font: 700 12px/18px var(--font-body); cursor: pointer; }
+.redact-box__size { position: absolute; right: -5px; bottom: -5px; width: 10px; height: 10px; background: #fff; border: 2px solid var(--accent); box-sizing: border-box; cursor: nwse-resize; }
+.redact-banner { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; background: var(--ink); color: #fff; font: 500 12px var(--font-body); border-radius: 2px; pointer-events: auto; white-space: nowrap; z-index: 2; }
+.redact-banner button { height: 24px; padding: 0 10px; border: none; border-radius: 2px; background: var(--accent); color: #fff; font: 600 11px var(--font-body); cursor: pointer; }

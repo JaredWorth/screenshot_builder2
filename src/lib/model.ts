@@ -30,6 +30,9 @@ export function exportSize(f: Format, retina: boolean) {
 // @1.5x defaults on for the 16:9 formats.
 export const defaultRetina = (m: Mode) => !isSquare(FORMATS[m]);
 
+/** A redacted area as fractions (0..1) of the screenshot's own width and height, so it follows zoom and Y position. */
+export interface Redact { x: number; y: number; w: number; h: number }
+
 export interface Phone {
   img: HTMLImageElement | null;
   name: string;
@@ -48,6 +51,8 @@ export interface Phone {
   caption: boolean;
   captionText: string;
   captionDark: boolean;
+  /** Areas blurred out of the screenshot (names, emails) before it is drawn. */
+  redacts: Redact[];
 }
 
 export interface BuilderState {
@@ -62,7 +67,7 @@ export interface BuilderState {
 export const blankPhone = (i: number): Phone => ({
   img: null, name: '', thumb: '', statusBar: false, barMode: 'auto', homeInd: false,
   zoom: 100, pos: 0, top: [0, 0, 0], bot: [255, 255, 255], label: 'Phone ' + (i + 1), time: DEFAULT_TIME,
-  caption: false, captionText: 'Caption', captionDark: true,
+  caption: false, captionText: 'Caption', captionDark: true, redacts: [],
 });
 
 export const initialState = (): BuilderState => ({

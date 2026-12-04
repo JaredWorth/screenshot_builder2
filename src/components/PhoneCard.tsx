@@ -11,10 +11,13 @@ interface Props {
   single: boolean;
   onChange: (patch: Partial<Phone>) => void;
   onFile: (file: File | undefined) => void;
+  /** This phone's redact areas are being edited on the stage. */
+  redacting: boolean;
+  onRedacting: (on: boolean) => void;
 }
 
 // The format sets how many phones there are, so cards have no show/hide toggle.
-export function PhoneCard({ phone: p, land, single, onChange, onFile }: Props) {
+export function PhoneCard({ phone: p, land, single, onChange, onFile, redacting, onRedacting }: Props) {
   const [over, setOver] = useState(false);
   const range = posRange(p, land);
   const onDrop = (e: DragEvent) => { e.preventDefault(); setOver(false); onFile(e.dataTransfer.files[0]); };
@@ -87,6 +90,22 @@ export function PhoneCard({ phone: p, land, single, onChange, onFile }: Props) {
               <span className="slider__head"><span>Y position</span><span className="slider__value mono">{posLabel(p, land)}</span></span>
               <input type="range" min={range.min} max={range.max} step={0.5} value={p.pos} onChange={(e) => onChange({ pos: +e.target.value })} />
             </label>
+          </div>
+        )}
+        {p.img && (
+          <div className="redact">
+            <div className="redact__row">
+              <button type="button" className={'redact__btn' + (redacting ? ' redact__btn--on' : '')} onClick={() => onRedacting(!redacting)}>
+                {redacting ? 'Done redacting' : 'Redact areas'}
+              </button>
+              {p.redacts.length > 0 && (
+                <>
+                  <span className="redact__count mono">{p.redacts.length} {p.redacts.length === 1 ? 'area' : 'areas'}</span>
+                  <button type="button" className="redact__clear" onClick={() => onChange({ redacts: [] })}>Clear all</button>
+                </>
+              )}
+            </div>
+            <span className="hint">{redacting ? 'Drag over a name or email on the phone to blur it. Drag a box to move it, its corner to resize, × to remove.' : 'Blur names, emails or other personal details in the screenshot.'}</span>
           </div>
         )}
       </div>

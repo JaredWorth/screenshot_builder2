@@ -11,6 +11,8 @@ const asset = (name: string) => `${import.meta.env.BASE_URL}assets/${name}`;
 export function App() {
   const [s, setS] = useState<BuilderState>(initialState);
   const [assets, setAssets] = useState<Assets | null>(null);
+  /** Phone whose redact areas are being edited on the stage, if any. */
+  const [redacting, setRedacting] = useState<number | null>(null);
   const thumbs = useRef<string[]>([]);
   const f = FORMATS[s.mode], land = f.land;
   const out = exportSize(f, s.retina), base = exportSize(f, false);
@@ -33,7 +35,7 @@ export function App() {
       thumbs.current[i] = url;
       setPhone(i, {
         img, name: file.name, thumb: url, top: sample(img, true), bot: sample(img, false),
-        statusBar: img.naturalHeight / img.naturalWidth < 2.0, zoom: 100, pos: 0,
+        statusBar: img.naturalHeight / img.naturalWidth < 2.0, zoom: 100, pos: 0, redacts: [],
       });
     }, () => URL.revokeObjectURL(url));
   };
@@ -76,6 +78,8 @@ export function App() {
             single={f.n === 1}
             onChange={(patch) => setPhone(i, patch)}
             onFile={(file) => loadFile(i, file)}
+            redacting={redacting === i}
+            onRedacting={(on) => setRedacting(on ? i : null)}
           />
         ))}
         <div className="section section--layout">
@@ -100,7 +104,9 @@ export function App() {
           <span className="footer__info">{out.w} × {out.h} • {isSquare(f) ? '1:1' : '16:9'} • WebP {Math.round(WEBP_QUALITY * 100)}% • transparent</span>
         </div>
       </aside>
-      <Stage state={s} assets={assets} onFile={loadFile} />
+      <Stage state={s} assets={assets} onFile={loadFile}
+        redacting={redacting !== null && redacting < f.n && s.phones[redacting].img ? redacting : null}
+        onRedacts={(i, redacts) => setPhone(i, { redacts })} onRedactDone={() => setRedacting(null)} />
       </div>
     </div>
   );

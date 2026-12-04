@@ -1,5 +1,5 @@
 import { BAR_H, DEFAULT_TIME, FH, FORMATS, FW, PT, SCR, type BuilderState, type Phone, type RGB } from './model';
-import { lum, resample, rgb, sharpen } from './image';
+import { lum, redacted, resample, rgb, sharpen } from './image';
 
 export interface Assets { frame: HTMLImageElement; mask: HTMLImageElement }
 
@@ -24,6 +24,18 @@ export function layout(s: BuilderState): Slot[] {
   const total = n * pw + (n - 1) * gap;
   const x0 = (f.w - total) / 2, y0 = (f.h - ph - cap) / 2;
   return s.phones.slice(0, n).map((p, i) => ({ p, i, x: x0 + i * (pw + gap), y: y0, w: pw, h: ph, k: ph / FH, land: false, slot: pw + gap }));
+}
+
+/** Board-space screen geometry of a phone: the visible screen area (below any status bar) and the drawn screenshot. */
+export function screenRects(L: Slot) {
+  const { k, land, p } = L;
+  const sx = L.x + (land ? SCR.y : SCR.x) * k, sy = L.y + (land ? FW - SCR.x - SCR.w : SCR.y) * k;
+  const sw = (land ? SCR.h : SCR.w) * k, sh = (land ? SCR.w : SCR.h) * k;
+  const barH = p.statusBar && !land ? BAR_H * k : 0;
+  const view = { x: sx, y: sy + barH, w: sw, h: sh - barH };
+  if (!p.img) return { view, img: null };
+  const dw = sw * p.zoom / 100, dh = p.img.naturalHeight * dw / p.img.naturalWidth;
+  return { view, img: { x: sx + (sw - dw) / 2, y: sy + barH + sh * p.pos / 100, w: dw, h: dh } };
 }
 
 export function compose(ctx: CanvasRenderingContext2D, scale: number, preview: boolean, s: BuilderState, a: Assets) {
@@ -76,7 +88,7 @@ function renderPhone(p: Phone, K: number, preview: boolean, land: boolean, a: As
     const dw = sw * p.zoom / 100, dh = p.img.naturalHeight * dw / p.img.naturalWidth;
     const areaH = sh - barH;
     x.save(); x.beginPath(); x.rect(sx, sy + barH, sw, areaH); x.clip();
-    x.drawImage(resample(p.img, dw, dh), sx + (sw - dw) / 2, sy + barH + sh * p.pos / 100, dw, dh);
+    x.drawImage(resample(redacted(p.img, p.redacts), dw, dh), sx + (sw - dw) / 2, sy + barH + sh * p.pos / 100, dw, dh);
     x.restore();
     if (!preview) sharpen(x, sx, sy + barH, sw, areaH, 0.18);
     if (p.statusBar) { x.fillStyle = rgb(barCol); x.fillRect(sx, sy, sw, barH + 1); }
