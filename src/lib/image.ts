@@ -57,10 +57,28 @@ export function loadImage(src: string) {
   });
 }
 
-// Heavy blur for redacted areas: each area is averaged down to blocks about as big as its shorter
-// side (one or two rows for a line of text), then smoothed back up. Text can't be recovered from so few pixels, and the
-// result reads as frosted glass rather than a mosaic. Baked into a copy of the screenshot, so the
-// preview and the export only ever see the redacted pixels.
+// Redact blur: a near-Gaussian blur (three box passes) strong enough that letters can't be read but
+// the words' shapes still show, so it reads as blurred text rather than a blank patch. The radius
+// follows the line height: the box's height, capped at 8% of the screenshot width so a box drawn
+// over several lines isn't blurred flat. Baked into a copy of the screenshot, so the preview and
+// the export only ever see the redacted pixels.
+const BLUR = 0.18;
+
+/** One horizontal or vertical box-blur pass of radius r over RGB, in place. */
+function boxPass(d: Uint8ClampedArray, w: number, h: number, r: number, horiz: boolean) {
+  const len = horiz ? w : h, lines = horiz ? h : w, step = horiz ? 4 : w * 4, buf = new Float32Array(len * 3);
+  for (let l = 0; l < lines; l++) {
+    const base = horiz ? l * w * 4 : l * 4;
+    for (let c = 0; c < 3; c++) {
+      let sum = 0;
+      const at = (k: number) => d[base + Math.min(len - 1, Math.max(0, k)) * step + c];
+      for (let k = -r; k <= r; k++) sum += at(k);
+      for (let k = 0; k < len; k++) { buf[k * 3 + c] = sum / (2 * r + 1); sum += at(k + r + 1) - at(k - r); }
+    }
+    for (let k = 0; k < len; k++) for (let c = 0; c < 3; c++) d[base + k * step + c] = buf[k * 3 + c];
+  }
+}
+
 const redactCache = new WeakMap<HTMLImageElement, { key: string; out: HTMLCanvasElement }>();
 export function redacted(img: HTMLImageElement, boxes: Redact[]): Source {
   if (!boxes.length) return img;
@@ -68,19 +86,18 @@ export function redacted(img: HTMLImageElement, boxes: Redact[]): Source {
   if (hit && hit.key === key) return hit.out;
   const W = img.naturalWidth, H = img.naturalHeight;
   const out = document.createElement('canvas'); out.width = W; out.height = H;
-  const x = out.getContext('2d')!; x.drawImage(img, 0, 0);
+  const x = out.getContext('2d', { willReadFrequently: true })!; x.drawImage(img, 0, 0);
   for (const b of boxes) {
     const x0 = Math.max(0, Math.floor(b.x * W)), y0 = Math.max(0, Math.floor(b.y * H));
     const bw = Math.min(W, Math.ceil((b.x + b.w) * W)) - x0, bh = Math.min(H, Math.ceil((b.y + b.h) * H)) - y0;
     if (bw < 2 || bh < 2) continue;
-    const block = Math.max(16, Math.min(bw, bh) * 0.8);
-    const crop = document.createElement('canvas'); crop.width = bw; crop.height = bh;
-    crop.getContext('2d')!.drawImage(out, x0, y0, bw, bh, 0, 0, bw, bh);
-    const tiny = resample(crop, Math.max(1, bw / block), Math.max(1, bh / block));
-    const tw = tiny.width, th = tiny.height;
-    const mid = document.createElement('canvas'); mid.width = tw * 4; mid.height = th * 4;
-    const m = mid.getContext('2d')!; m.imageSmoothingQuality = 'high'; m.drawImage(tiny, 0, 0, mid.width, mid.height);
-    x.imageSmoothingQuality = 'high'; x.drawImage(mid, x0, y0, bw, bh);
+    // Blur a padded copy so the edges blend with what's around them, then write back only the box.
+    const r = Math.max(2, Math.round(BLUR * Math.min(bh, 0.08 * W))), pad = 3 * r;
+    const px = Math.max(0, x0 - pad), py = Math.max(0, y0 - pad);
+    const pw = Math.min(W, x0 + bw + pad) - px, ph = Math.min(H, y0 + bh + pad) - py;
+    const id = x.getImageData(px, py, pw, ph);
+    for (let k = 0; k < 3; k++) { boxPass(id.data, pw, ph, r, true); boxPass(id.data, pw, ph, r, false); }
+    x.putImageData(id, px, py, x0 - px, y0 - py, bw, bh);
   }
   redactCache.set(img, { key, out });
   return out;
